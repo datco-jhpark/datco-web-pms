@@ -1,0 +1,230 @@
+-- DATCO PMS Database Initialization Script
+-- PostgreSQL 16
+
+-- Enable required extensions
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Create enum types
+CREATE TYPE user_role AS ENUM ('client', 'supplier', 'admin');
+CREATE TYPE project_status AS ENUM ('preparing', 'estimating', 'contracted', 'developing', 'shipping', 'completed', 'cancelled');
+CREATE TYPE estimate_status AS ENUM ('pending', 'submitted', 'approved', 'rejected');
+CREATE TYPE contract_status AS ENUM ('draft', 'pending', 'signed', 'active', 'completed', 'cancelled');
+CREATE TYPE payment_type AS ENUM ('deposit', 'progress', 'final');
+CREATE TYPE payment_status AS ENUM ('pending', 'approved', 'paid', 'rejected');
+
+-- Users table
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    phone VARCHAR(50),
+    role user_role NOT NULL DEFAULT 'client',
+    company_id UUID,
+    is_active BOOLEAN DEFAULT TRUE,
+    is_verified BOOLEAN DEFAULT FALSE,
+    email_verified_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Companies table
+CREATE TABLE companies (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(255) NOT NULL,
+    business_number VARCHAR(50) UNIQUE,
+    type VARCHAR(50),
+    address TEXT,
+    phone VARCHAR(50),
+    email VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Add foreign key for users.company_id
+ALTER TABLE users ADD CONSTRAINT fk_users_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;
+
+-- Projects table
+CREATE TABLE projects (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_number VARCHAR(50) UNIQUE NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    client_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status project_status DEFAULT 'preparing',
+    expected_completion_date DATE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Specifications table
+CREATE TABLE specifications (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    version INTEGER DEFAULT 1,
+    content JSONB,
+    created_by UUID NOT NULL REFERENCES users(id),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(project_id, version)
+);
+
+-- Items table
+CREATE TABLE items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    specification_id UUID NOT NULL REFERENCES specifications(id) ON DELETE CASCADE,
+    item_number VARCHAR(100) NOT NULL,
+    item_name VARCHAR(255) NOT NULL,
+    quantity INTEGER DEFAULT 1,
+    unit VARCHAR(50),
+    drawing_2d_url TEXT,
+    drawing_3d_url TEXT,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Estimates table
+CREATE TABLE estimates (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    supplier_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    total_amount DECIMAL(15, 2) NOT NULL,
+    status estimate_status DEFAULT 'pending',
+    delivery_days INTEGER,
+    warranty_months INTEGER,
+    notes TEXT,
+    submitted_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Estimate Items table
+CREATE TABLE estimate_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    estimate_id UUID NOT NULL REFERENCES estimates(id) ON DELETE CASCADE,
+    item_id UUID NOT NULL REFERENCES items(id),
+    unit_price DECIMAL(15, 2) NOT NULL,
+    quantity INTEGER NOT NULL,
+    subtotal DECIMAL(15, 2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Contracts table
+CREATE TABLE contracts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    estimate_id UUID NOT NULL REFERENCES estimates(id),
+    contract_number VARCHAR(50) UNIQUE NOT NULL,
+    total_amount DECIMAL(15, 2) NOT NULL,
+    client_signed BOOLEAN DEFAULT FALSE,
+    client_signed_at TIMESTAMP,
+    supplier_signed BOOLEAN DEFAULT FALSE,
+    supplier_signed_at TIMESTAMP,
+    pdf_url TEXT,
+    status contract_status DEFAULT 'draft',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Payments table
+CREATE TABLE payments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    contract_id UUID NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    payment_type payment_type NOT NULL,
+    amount DECIMAL(15, 2) NOT NULL,
+    status payment_status DEFAULT 'pending',
+    receipt_url TEXT,
+    notes TEXT,
+    requested_at TIMESTAMP,
+    approved_at TIMESTAMP,
+    paid_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Notifications table
+CREATE TABLE notifications (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    content TEXT,
+    is_read BOOLEAN DEFAULT FALSE,
+    metadata JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Audit Logs table
+CREATE TABLE audit_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id),
+    action VARCHAR(100) NOT NULL,
+    entity_type VARCHAR(50),
+    entity_id UUID,
+    changes JSONB,
+    ip_address VARCHAR(50),
+    user_agent TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create indexes for performance
+CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX idx_users_company_id ON users(company_id);
+CREATE INDEX idx_projects_client_id ON projects(client_id);
+CREATE INDEX idx_projects_status ON projects(status);
+CREATE INDEX idx_specifications_project_id ON specifications(project_id);
+CREATE INDEX idx_items_specification_id ON items(specification_id);
+CREATE INDEX idx_estimates_project_id ON estimates(project_id);
+CREATE INDEX idx_estimates_supplier_id ON estimates(supplier_id);
+CREATE INDEX idx_contracts_project_id ON contracts(project_id);
+CREATE INDEX idx_payments_contract_id ON payments(contract_id);
+CREATE INDEX idx_notifications_user_id ON notifications(user_id);
+CREATE INDEX idx_notifications_is_read ON notifications(is_read);
+CREATE INDEX idx_audit_logs_user_id ON audit_logs(user_id);
+CREATE INDEX idx_audit_logs_created_at ON audit_logs(created_at);
+
+-- Create updated_at trigger function
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Apply updated_at triggers
+CREATE TRIGGER update_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_companies_updated_at BEFORE UPDATE ON companies FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_projects_updated_at BEFORE UPDATE ON projects FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_items_updated_at BEFORE UPDATE ON items FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_estimates_updated_at BEFORE UPDATE ON estimates FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_contracts_updated_at BEFORE UPDATE ON contracts FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+CREATE TRIGGER update_payments_updated_at BEFORE UPDATE ON payments FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+-- Insert sample admin user (password: admin123)
+INSERT INTO companies (id, name, business_number, type) VALUES
+    ('00000000-0000-0000-0000-000000000001', 'DATCO Admin', '000-00-00000', 'admin');
+
+INSERT INTO users (id, email, password_hash, full_name, role, company_id, is_active, is_verified, email_verified_at) VALUES
+    ('00000000-0000-0000-0000-000000000001',
+     'admin@datco.com',
+     '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5NU6ul4WxbZce',
+     'Admin User',
+     'admin',
+     '00000000-0000-0000-0000-000000000001',
+     TRUE,
+     TRUE,
+     CURRENT_TIMESTAMP);
+
+-- Insert sample companies
+INSERT INTO companies (id, name, business_number, type, address, phone, email) VALUES
+    ('00000000-0000-0000-0000-000000000002', 'ABC 주식회사', '123-45-67890', 'client', '서울시 강남구', '02-1234-5678', 'contact@abc.com'),
+    ('00000000-0000-0000-0000-000000000003', 'XYZ 정밀', '234-56-78901', 'supplier', '경기도 성남시', '031-2345-6789', 'info@xyz.com');
+
+-- Insert sample users
+INSERT INTO users (email, password_hash, full_name, phone, role, company_id, is_active, is_verified, email_verified_at) VALUES
+    ('client@abc.com', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5NU6ul4WxbZce', '홍길동', '010-1234-5678', 'client', '00000000-0000-0000-0000-000000000002', TRUE, TRUE, CURRENT_TIMESTAMP),
+    ('supplier@xyz.com', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5NU6ul4WxbZce', '김철수', '010-2345-6789', 'supplier', '00000000-0000-0000-0000-000000000003', TRUE, TRUE, CURRENT_TIMESTAMP);
+
+COMMENT ON DATABASE datco IS 'DATCO Project Management System';

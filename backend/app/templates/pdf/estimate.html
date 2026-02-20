@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>견적서</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 20mm;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            font-size: 11pt;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #3f6ab5;
+        }
+
+        .header h1 {
+            font-size: 28pt;
+            font-weight: bold;
+            color: #212020;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            font-size: 12pt;
+            color: #666;
+        }
+
+        .info-section {
+            margin-bottom: 25px;
+        }
+
+        .info-title {
+            font-size: 13pt;
+            font-weight: bold;
+            color: #3f6ab5;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .info-label {
+            font-weight: 600;
+            color: #666;
+        }
+
+        .info-value {
+            color: #333;
+        }
+
+        .estimate-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .estimate-table th {
+            background-color: #3f6ab5;
+            color: white;
+            padding: 12px 8px;
+            text-align: center;
+            font-weight: 600;
+            border: 1px solid #2d5499;
+        }
+
+        .estimate-table td {
+            padding: 10px 8px;
+            border: 1px solid #ddd;
+            text-align: center;
+        }
+
+        .estimate-table .label {
+            background-color: #f9fafb;
+            font-weight: 600;
+            text-align: left;
+            padding-left: 15px;
+        }
+
+        .estimate-table .value {
+            text-align: right;
+            padding-right: 15px;
+        }
+
+        .total-row {
+            background-color: #f0f4ff;
+            font-weight: bold;
+            font-size: 12pt;
+        }
+
+        .notes {
+            margin-top: 30px;
+            padding: 15px;
+            background-color: #f9fafb;
+            border-left: 4px solid #3f6ab5;
+        }
+
+        .notes-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #3f6ab5;
+        }
+
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 2px solid #e5e7eb;
+            text-align: center;
+            font-size: 10pt;
+            color: #666;
+        }
+
+        .signature-section {
+            margin-top: 40px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        .signature-box {
+            border: 1px solid #ddd;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .signature-title {
+            font-weight: bold;
+            font-size: 12pt;
+            margin-bottom: 15px;
+            color: #3f6ab5;
+        }
+
+        .signature-info {
+            text-align: left;
+            margin-top: 15px;
+        }
+
+        .signature-line {
+            margin-top: 40px;
+            padding-top: 10px;
+            border-top: 1px solid #333;
+            text-align: center;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>견 적 서</h1>
+        <div class="subtitle">ESTIMATE</div>
+    </div>
+
+    <div class="info-section">
+        <div class="info-title">견적 정보</div>
+        <div class="info-grid">
+            <div class="info-label">견적 번호:</div>
+            <div class="info-value">{{ estimate.estimate_number }}</div>
+
+            <div class="info-label">프로젝트:</div>
+            <div class="info-value">{{ project.project_number }} - {{ project.title }}</div>
+
+            <div class="info-label">품목:</div>
+            <div class="info-value">{{ item.item_number }} - {{ item.item_name }}</div>
+
+            <div class="info-label">발행일:</div>
+            <div class="info-value">{{ generated_at }}</div>
+
+            <div class="info-label">유효기간:</div>
+            <div class="info-value">{{ estimate.valid_until or '발행일로부터 30일' }}</div>
+        </div>
+    </div>
+
+    <div class="info-section">
+        <div class="info-title">공급사 정보</div>
+        <div class="info-grid">
+            <div class="info-label">회사명:</div>
+            <div class="info-value">{{ supplier.company_name or supplier.full_name }}</div>
+
+            <div class="info-label">대표자:</div>
+            <div class="info-value">{{ supplier.full_name }}</div>
+
+            <div class="info-label">연락처:</div>
+            <div class="info-value">{{ supplier.phone }}</div>
+
+            <div class="info-label">이메일:</div>
+            <div class="info-value">{{ supplier.email }}</div>
+        </div>
+    </div>
+
+    <div class="info-section">
+        <div class="info-title">발주사 정보</div>
+        <div class="info-grid">
+            <div class="info-label">회사명:</div>
+            <div class="info-value">{{ client.company_name or client.full_name }}</div>
+
+            <div class="info-label">담당자:</div>
+            <div class="info-value">{{ client.full_name }}</div>
+
+            <div class="info-label">연락처:</div>
+            <div class="info-value">{{ client.phone }}</div>
+
+            <div class="info-label">이메일:</div>
+            <div class="info-value">{{ client.email }}</div>
+        </div>
+    </div>
+
+    <table class="estimate-table">
+        <thead>
+            <tr>
+                <th style="width: 40%;">항목</th>
+                <th style="width: 60%;">금액</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="label">견적 단가</td>
+                <td class="value">{{ "{:,}".format(estimate.unit_price|int) }} 원</td>
+            </tr>
+            <tr>
+                <td class="label">수량</td>
+                <td class="value">{{ "{:,}".format(estimate.quantity|int) }} 개</td>
+            </tr>
+            <tr>
+                <td class="label">공급가액</td>
+                <td class="value">{{ "{:,}".format(estimate.total_price|int) }} 원</td>
+            </tr>
+            <tr>
+                <td class="label">부가세 (10%)</td>
+                <td class="value">{{ "{:,}".format(estimate.vat_amount|int) }} 원</td>
+            </tr>
+            <tr class="total-row">
+                <td class="label">합계 금액</td>
+                <td class="value">{{ "{:,}".format(estimate.total_amount|int) }} 원</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {% if estimate.notes %}
+    <div class="notes">
+        <div class="notes-title">비고</div>
+        <div>{{ estimate.notes }}</div>
+    </div>
+    {% endif %}
+
+    <div class="signature-section">
+        <div class="signature-box">
+            <div class="signature-title">공급사</div>
+            <div class="signature-info">
+                <div>회사명: {{ supplier.company_name or supplier.full_name }}</div>
+                <div>대표자: {{ supplier.full_name }}</div>
+            </div>
+            <div class="signature-line">(인)</div>
+        </div>
+
+        <div class="signature-box">
+            <div class="signature-title">발주사</div>
+            <div class="signature-info">
+                <div>회사명: {{ client.company_name or client.full_name }}</div>
+                <div>담당자: {{ client.full_name }}</div>
+            </div>
+            <div class="signature-line">(인)</div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>본 견적서는 DATCO PMS에서 자동 생성되었습니다.</p>
+        <p>{{ generated_at }}</p>
+    </div>
+</body>
+</html>

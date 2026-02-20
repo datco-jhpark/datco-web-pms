@@ -1,0 +1,68 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Next.js
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# Python
+*.pyc
+*.pyo
+*.pyd
+.Python
+backend/venv/
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/dist/
+backend/build/
+backend/*.egg-info/
+
+# Database
+*.db
+*.sqlite
+postgres_data/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+
+# Docker
+*.pid
+*.seed
+*.pid.lock
+
+# Uploads
+backend/uploads/
+uploads/
+
+# Testing
+coverage/
+.nyc_output/
+
+# Build
+dist/
+build/

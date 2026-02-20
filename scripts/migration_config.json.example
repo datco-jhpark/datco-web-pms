@@ -1,0 +1,30 @@
+{
+  "source": {
+    "type": "mysql",
+    "host": "localhost",
+    "port": 3306,
+    "user": "root",
+    "password": "your_mysql_password",
+    "database": "datco_old"
+  },
+  "target": {
+    "type": "postgresql",
+    "host": "localhost",
+    "port": 5432,
+    "user": "datco_user",
+    "password": "datco_pass",
+    "database": "datco"
+  },
+  "options": {
+    "batch_size": 100,
+    "skip_existing": true,
+    "validate_data": true
+  },
+  "file_migration": {
+    "source_path": "/path/to/datco-web/data/file",
+    "minio_endpoint": "localhost:9000",
+    "minio_access_key": "minioadmin",
+    "minio_secret_key": "minioadmin",
+    "bucket": "datco-files"
+  }
+}
